@@ -4,6 +4,7 @@ import { store } from '../../store.js'
 import SinglePick from '../../components/SinglePick.jsx'
 
 const list = [
+  { label: 'Json-xs', id: 'json-xs', description: 'Page metadata only' },
   { label: 'Json-sm', id: 'json-sm', description: 'Smaller json' },
   { label: 'Json-md', id: 'json-md', description: 'Medium json', isDefault: true },
   { label: 'Json-lg', id: 'json-lg', description: 'Larger json' },

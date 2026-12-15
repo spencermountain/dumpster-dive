@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "test": "pnpm --filter ./pool test",
+    "test": "node --test tests/",
     "watch": "pnpm --filter ./dialogue watch",
     "playground": "pnpm --filter ./playground watch",
     "lint": "eslint ."

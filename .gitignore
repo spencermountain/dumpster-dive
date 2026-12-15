@@ -9,3 +9,7 @@ tmp.txt
 *.part
 *.ndjson
 !tests/fixtures/*.bz2
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite-*

@@ -1,0 +1,15 @@
+{
+  "name": "@dumpster-lib/writers",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "stand-in writers: parsed pages into duckdb, sqlite, a json-nl file, or nowhere",
+  "exports": "./index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "2.0.0-r.1",
+    "wtf_wikipedia": "link:../../../wtf_wikipedia"
+  }
+}

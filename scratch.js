@@ -1,11 +1,11 @@
-import dumpster from './src/index.js'
+import makeWriter from './02-write/index.js'
+import runPool from './lib/run-pool.js'
 
-// tiny wiki, ~600kb download - good for kicking the tires
-let stats = await dumpster({
-  lang: 'srn',
-  dir: '/Users/spencer/data/wikipedias',
-  plugin: (batch) => {
-    batch.forEach((article) => console.log(article.title))
-  },
-})
-console.error(stats)
+// tiny wiki, <1mb download - good for kicking the tires
+//   node scratch.js            → ./srnwiki.duckdb
+//   node scratch.js sqlite     → ./srnwiki.sqlite
+//   node scratch.js json-nl    → ./srnwiki.ndjson
+const name = process.argv[2] || 'duckdb'
+const writer = await makeWriter(name, { base: './srnwiki' })
+
+await runPool({ lang: 'srn', project: 'wikipedia', format: 'json-xs' }, writer)

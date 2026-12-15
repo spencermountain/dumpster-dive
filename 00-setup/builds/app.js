@@ -778,6 +778,7 @@ const Page$3 = () => {
 };
 
 const list = [
+  { label: 'Json-xs', id: 'json-xs', description: 'Page metadata only' },
   { label: 'Json-sm', id: 'json-sm', description: 'Smaller json' },
   { label: 'Json-md', id: 'json-md', description: 'Medium json', isDefault: true },
   { label: 'Json-lg', id: 'json-lg', description: 'Larger json' },
