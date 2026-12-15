@@ -18,6 +18,21 @@ const toFormat = function (doc, format) {
   return { title: doc.title(), pageID: doc.pageID(), [format]: render(doc) }
 }
 
+// page types a run can leave out, as the setup dialogue's { redirects, stubs, disambiguation } flags
+// a missing flag means skip
+const skipType = function (doc, include = {}) {
+  if (include.redirects !== true && doc.isRedirect()) {
+    return 'redirect'
+  }
+  if (include.disambiguation !== true && doc.isDisambiguation()) {
+    return 'disambiguation'
+  }
+  if (include.stubs !== true && doc.isStub()) {
+    return 'stub'
+  }
+  return null
+}
+
 const parsePage = function (xml, opts) {
   const { id, ns, title, text } = parseXml(xml)
   // try to skip early
@@ -30,6 +45,10 @@ const parsePage = function (xml, opts) {
     return { skipped: true, reason: 'namespace' }
   }
   const doc = wtf(text, { title, pageID: id })
+  const reason = skipType(doc, opts.include)
+  if (reason !== null) {
+    return { skipped: true, reason }
+  }
   return toFormat(doc, opts.format || 'json-xs')
 }
 

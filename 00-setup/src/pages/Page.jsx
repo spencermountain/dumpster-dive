@@ -5,6 +5,7 @@ import { store } from '../store.js'
 import { Show } from '../components/lib.jsx'
 import Lang from './Lang/Index.jsx'
 import Namespace from './Namespace/Index.jsx'
+import Include from './Include/Index.jsx'
 import Project from './Project/Index.jsx'
 import Source from './Source/Index.jsx'
 import Writer from './Writer/Index.jsx'
@@ -15,6 +16,7 @@ const pages = {
   project: Project,
   lang: Lang,
   namespaces: Namespace,
+  include: Include,
   source: Source,
   writer: Writer,
   format: Format,

@@ -10,7 +10,7 @@ const setup = await dialogue()
 if (!setup) {
   process.exit(0)
 }
-const { lang, project, format, source, namespaces } = setup
+const { lang, project, format, source, namespaces, include } = setup
 const files = process.argv.slice(2)
 if (source === 'local' && files.length === 0) {
   console.error('pass the dump files to parse:  node run.js ./enwiki-p1p41242.xml.bz2')
@@ -26,6 +26,7 @@ await runPool(
     project,
     format,
     namespaces,
+    include,
     files: source === 'local' ? files : undefined
   },
   writer

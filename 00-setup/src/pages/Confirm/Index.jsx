@@ -1,9 +1,10 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Box, Text, useInput } from 'ink'
 import { useSnapshot } from 'valtio'
 import { store } from '../../store.js'
 import Header from '../../components/Header.jsx'
 import namespaces from '../Namespace/namespaces.js'
+import getEstimate, { niceTime } from './estimate.js'
 
 const labels = {
   lang: 'Language',
@@ -11,6 +12,7 @@ const labels = {
   format: 'Format',
   source: 'Source',
   namespaces: 'Namespaces',
+  include: 'Include',
   writer: 'Writer'
 }
 
@@ -27,7 +29,51 @@ const format = (key, value) => {
   if (key === 'namespaces') {
     return namespaceNames(value)
   }
+  if (key === 'include') {
+    const keys = Object.keys(value)
+    return keys.length > 0 ? keys.join(', ') : 'none'
+  }
   return String(value)
+}
+
+// a rough runtime, looked up while the page is open. undefined: still looking, null: no idea
+const useEstimate = (userState) => {
+  const [estimate, setEstimate] = useState(undefined)
+  useEffect(() => {
+    let live = true
+    if (userState.source !== 'wikimedia') {
+      setEstimate(null)
+      return undefined
+    }
+    getEstimate(userState.lang, userState.project).then((res) => {
+      if (live) {
+        setEstimate(res)
+      }
+    })
+    return () => {
+      live = false
+    }
+  }, [userState.lang, userState.project, userState.source])
+  return estimate
+}
+
+const EstimateRow = ({ estimate }) => {
+  if (estimate === null) {
+    return null
+  }
+  return (
+    <Box height={1}>
+      <Text dimColor>{'Estimate'.padEnd(12)}</Text>
+      {estimate === undefined ? (
+        <Text dimColor>estimating…</Text>
+      ) : (
+        <Text>
+          <Text color="yellow">~{niceTime(estimate.seconds)}</Text>
+          <Text dimColor> ({estimate.basis})</Text>
+        </Text>
+      )}
+    </Box>
+  )
 }
 
 // blue cursor cell, shared by both action rows
@@ -42,6 +88,7 @@ const Cursor = ({ on }) => {
 // final review of every answer, then a two-row list: begin or go back
 const Page = () => {
   const { userState } = useSnapshot(store)
+  const estimate = useEstimate(userState)
   const [index, setIndex] = useState(0) // 0 begin, 1 back
   useInput((input, key) => {
     if (key.upArrow) {
@@ -80,6 +127,7 @@ const Page = () => {
             <Text color="green">{format(key, userState[key])}</Text>
           </Box>
         ))}
+        <EstimateRow estimate={estimate} />
         {/* begin*/}
         <Box gap={1} marginTop={1}>
           <Cursor on={index === 0} />

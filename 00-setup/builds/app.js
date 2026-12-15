@@ -1,4 +1,4 @@
-import react, { useState, useRef, useCallback, useEffect, createElement } from 'react';
+import react, { useState, useEffect, useRef, useCallback, createElement } from 'react';
 import { useStdin, useInput, Text, Box, useApp, render } from 'ink';
 import { proxy, useSnapshot, subscribe, snapshot } from 'valtio';
 import { ScrollList } from 'ink-scroll-list';
@@ -9,7 +9,7 @@ const defaultState = {
   format: null, // json, html
   source: null, // meta.wikimedia.org, local
   namespaces: null, // { 0: true, 4: true } by namespace number
-  // include: null, // {disambiguation, redirects}
+  include: null, // { redirects: true, stubs: true, disambiguation: true } page types to keep
   writer: null // sqlite, duckdb
   // properties: null, // {summary, classification}
   // runtime: null //workers, chunks, resume
@@ -122,6 +122,18 @@ const SinglePick = ({ list, title, description, onSelect, collapseAt = 5 }) => {
   const { visible, moreIndex } = fold;
   const lastIndex = fold.expanded ? visible.length - 1 : moreIndex;
 
+  // the next row (wrapping around) whose label starts with this letter, unfolding the list to reach it
+  const jumpTo = (letter) => {
+    const from = selectedIndex + 1;
+    const order = [...list.slice(from), ...list.slice(0, from)];
+    const found = order.find((obj) => String(obj.label).toLowerCase().startsWith(letter));
+    if (!found) {
+      return
+    }
+    fold.expand();
+    setSelectedIndex(list.indexOf(found));
+  };
+
   useInput((input, key) => {
     if (key.upArrow) {
       setSelectedIndex((prev) => Math.max(prev - 1, 0));
@@ -135,6 +147,10 @@ const SinglePick = ({ list, title, description, onSelect, collapseAt = 5 }) => {
         return
       }
       onSelect(visible[selectedIndex].id);
+      return
+    }
+    if (/^[a-z0-9]$/i.test(input) && !key.ctrl && !key.meta) {
+      jumpTo(input.toLowerCase());
     }
   });
   const isLongList = visible.length > 20;
@@ -544,7 +560,7 @@ const round = (num) => {
   return num
 };
 
-const Page$7 = () => {
+const Page$8 = () => {
   // language is chosen before the project, so counts are wikipedia article counts
   const list = langs.map((obj) => {
     return {
@@ -601,7 +617,11 @@ const MultiPick = ({ list, title, description, onDone, collapseAt = 5 }) => {
       setSelectedIndex((prev) => Math.min(prev + 1, doneIndex));
     }
     if (key.return || key.rightArrow) {
-      onDone(onlyTrue(checked)); // accept the current state from any row
+      if (selectedIndex === moreIndex) {
+        fold.expand(); // cursor lands on the first revealed row
+        return
+      }
+      onDone(onlyTrue(checked)); // accept the current state from any other row
       return
     }
     if (input === ' ') {
@@ -680,7 +700,7 @@ var namespaces = [
   { id: 828, name: 'Module', description: 'lua modules' }
 ];
 
-const list$4 = namespaces.map((obj) => {
+const list$5 = namespaces.map((obj) => {
   return {
     id: obj.id,
     label: obj.name,
@@ -689,13 +709,35 @@ const list$4 = namespaces.map((obj) => {
   }
 });
 
-const Page$6 = () => {
+const Page$7 = () => {
   return (
     /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(MultiPick,
         { title: "Namespaces",
         description: "Which kinds of pages to include",
-        list: list$4,
+        list: list$5,
         onDone: (obj) => (store.userState.namespaces = obj) }))
+  )
+};
+
+// page types the parse step can leave out. unchecked ones are skipped in 01-run
+const list$4 = [
+  { id: 'redirects', label: 'Redirects', description: 'pages that only point to another title' },
+  { id: 'stubs', label: 'Stubs', description: 'very short articles', isDefault: true },
+  {
+    id: 'disambiguation',
+    label: 'Disambiguation',
+    description: 'pages listing same-named topics',
+    isDefault: true
+  }
+];
+
+const Page$6 = () => {
+  return (
+    /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(MultiPick,
+        { title: "Include",
+        description: "Which kinds of pages to keep",
+        list: list$4,
+        onDone: (obj) => (store.userState.include = obj) }))
   )
 };
 
@@ -797,12 +839,111 @@ const Page$2 = () => {
   )
 };
 
+// a rough runtime for a dump, from its compressed size, or failing that its page count
+// measured dec 2026, downloading from wikimedia on a laptop:
+//   nnwiki  182mb  406,298 pages  1m:35s
+//   elwiki  750mb  767,108 pages  4m:37s
+// both rates are the totals of those runs: 932mb and 1.17m pages in 372s
+const BYTES_PER_SEC = 2.5e6;
+const PAGES_PER_SEC = 3150;
+const TIMEOUT = 5000; // ms, for all the lookups together
+
+const host = 'https://dumps.wikimedia.org/other/mediawiki_content_current';
+
+const projOf = (lang, project) => (project === 'wikipedia' ? `${lang}wiki` : `${lang}${project}`);
+
+const get = async function (url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`${response.status} ${url}`)
+  }
+  return response.text()
+};
+
+// '25gb', '178mb'
+const niceBytes = function (bytes) {
+  const units = ['b', 'kb', 'mb', 'gb', 'tb'];
+  let total = bytes;
+  let unit = 0;
+  while (total >= 1000 && unit < units.length - 1) {
+    total /= 1000;
+    unit += 1;
+  }
+  return `${total.toFixed(total < 10 ? 1 : 0)}${units[unit]}`
+};
+
+// '7.2m', '406k'
+const niceCount = function (num) {
+  if (num >= 1e6) {
+    return `${(num / 1e6).toFixed(1)}m`
+  }
+  if (num >= 1e3) {
+    return `${Math.round(num / 1e3)}k`
+  }
+  return String(num)
+};
+
+// '2h:10m' past an hour, otherwise '1m:35s'
+const niceTime = function (seconds) {
+  const secs = Math.max(0, Math.round(seconds));
+  const pad = (n) => String(n).padStart(2, '0');
+  if (secs >= 3600) {
+    return `${Math.floor(secs / 3600)}h:${pad(Math.floor((secs % 3600) / 60))}m`
+  }
+  return `${Math.floor(secs / 60)}m:${pad(secs % 60)}s`
+};
+
+// total compressed bytes of the newest dump, from wikimedia's directory listings
+const dumpBytes = async function (lang, project, signal) {
+  const base = `${host}/${projOf(lang, project)}/`;
+  const dates = [...(await get(base, signal)).matchAll(/href="(\d{4}-\d{2}-\d{2})\/"/g)].map((m) => m[1]);
+  const date = dates.sort().pop();
+  const listing = await get(`${base}${date}/xml/bzip2/`, signal);
+  // each row: '<a href="x.xml.bz2">x.xml.bz2</a>   08-Dec-2026 02:26   181991625'
+  const sizes = [...listing.matchAll(/\.xml\.bz2<\/a>\s+\S+ \S+\s+(\d+)/g)].map((m) => Number(m[1]));
+  if (sizes.length === 0) {
+    throw new Error('no dump files listed')
+  }
+  const bytes = sizes.reduce((sum, n) => sum + n, 0);
+  return { bytes, files: sizes.length }
+};
+
+// every page in the wiki, from its own api
+const pageCount = async function (lang, project, signal) {
+  const url = `https://${lang}.${project}.org/w/api.php?action=query&meta=siteinfo&siprop=statistics&format=json`;
+  const data = JSON.parse(await get(url, signal));
+  const pages = data?.query?.statistics?.pages;
+  if (!pages) {
+    throw new Error('no page count')
+  }
+  return pages
+};
+
+// { seconds, basis } for the confirm page, or null when nothing could be looked up
+const getEstimate = async function (lang, project) {
+  const signal = AbortSignal.timeout(TIMEOUT);
+  try {
+    const { bytes, files } = await dumpBytes(lang, project, signal);
+    const plural = files === 1 ? 'file' : 'files';
+    return { seconds: bytes / BYTES_PER_SEC, basis: `${niceBytes(bytes)} in ${files} ${plural}` }
+  } catch {
+    // the listing can be missing or slow; try the page count instead
+  }
+  try {
+    const pages = await pageCount(lang, project, signal);
+    return { seconds: pages / PAGES_PER_SEC, basis: `${niceCount(pages)} pages` }
+  } catch {
+    return null
+  }
+};
+
 const labels = {
   lang: 'Language',
   project: 'Project',
   format: 'Format',
   source: 'Source',
   namespaces: 'Namespaces',
+  include: 'Include',
   writer: 'Writer'
 };
 
@@ -819,7 +960,45 @@ const format = (key, value) => {
   if (key === 'namespaces') {
     return namespaceNames(value)
   }
+  if (key === 'include') {
+    const keys = Object.keys(value);
+    return keys.length > 0 ? keys.join(', ') : 'none'
+  }
   return String(value)
+};
+
+// a rough runtime, looked up while the page is open. undefined: still looking, null: no idea
+const useEstimate = (userState) => {
+  const [estimate, setEstimate] = useState(undefined);
+  useEffect(() => {
+    let live = true;
+    if (userState.source !== 'wikimedia') {
+      setEstimate(null);
+      return undefined
+    }
+    getEstimate(userState.lang, userState.project).then((res) => {
+      if (live) {
+        setEstimate(res);
+      }
+    });
+    return () => {
+      live = false;
+    }
+  }, [userState.lang, userState.project, userState.source]);
+  return estimate
+};
+
+const EstimateRow = ({ estimate }) => {
+  if (estimate === null) {
+    return null
+  }
+  return (
+    /*#__PURE__*/react.createElement(Box, { height: 1 }, /*#__PURE__*/react.createElement(Text, { dimColor: true }, 'Estimate'.padEnd(12)), estimate === undefined ? (
+        /*#__PURE__*/react.createElement(Text, { dimColor: true }, "estimating…")
+      ) : (
+        /*#__PURE__*/react.createElement(Text, null, /*#__PURE__*/react.createElement(Text, { color: "yellow" }, "~", niceTime(estimate.seconds)), /*#__PURE__*/react.createElement(Text, { dimColor: true }, " (", estimate.basis, ")"))
+      ))
+  )
 };
 
 // blue cursor cell, shared by both action rows
@@ -832,6 +1011,7 @@ const Cursor = ({ on }) => {
 // final review of every answer, then a two-row list: begin or go back
 const Page$1 = () => {
   const { userState } = useSnapshot(store);
+  const estimate = useEstimate(userState);
   const [index, setIndex] = useState(0); // 0 begin, 1 back
   useInput((input, key) => {
     if (key.upArrow) {
@@ -862,14 +1042,15 @@ const Page$1 = () => {
         paddingBottom: 1,
         marginLeft: 4 }, Object.keys(labels).map((key) => (
           /*#__PURE__*/react.createElement(Box, { key: key, height: 1 }, /*#__PURE__*/react.createElement(Text, { dimColor: true }, labels[key].padEnd(12)), /*#__PURE__*/react.createElement(Text, { color: "green" }, format(key, userState[key])))
-        )), /*#__PURE__*/react.createElement(Box, { gap: 1, marginTop: 1 }, /*#__PURE__*/react.createElement(Cursor, { on: index === 0 }), /*#__PURE__*/react.createElement(Text, { bold: true, color: "white", backgroundColor: "blue" }, ' ✓ Begin ')), /*#__PURE__*/react.createElement(Box, { gap: 1, marginTop: 1 }, /*#__PURE__*/react.createElement(Cursor, { on: index === 1 }), /*#__PURE__*/react.createElement(Text, { color: "red", bold: index === 1 }, "← back"))))
+        )), /*#__PURE__*/react.createElement(EstimateRow, { estimate: estimate }), /*#__PURE__*/react.createElement(Box, { gap: 1, marginTop: 1 }, /*#__PURE__*/react.createElement(Cursor, { on: index === 0 }), /*#__PURE__*/react.createElement(Text, { bold: true, color: "white", backgroundColor: "blue" }, ' ✓ Begin ')), /*#__PURE__*/react.createElement(Box, { gap: 1, marginTop: 1 }, /*#__PURE__*/react.createElement(Cursor, { on: index === 1 }), /*#__PURE__*/react.createElement(Text, { color: "red", bold: index === 1 }, "← back"))))
   )
 };
 
 const pages = {
   project: Page$5,
-  lang: Page$7,
-  namespaces: Page$6,
+  lang: Page$8,
+  namespaces: Page$7,
+  include: Page$6,
   source: Page$4,
   writer: Page$3,
   format: Page$2,
@@ -920,6 +1101,8 @@ const writers = {
   none: '→ console'
 };
 
+const pageTypes = ['redirects', 'stubs', 'disambiguation'];
+
 const nameOf = (list, id) => {
   const found = list.find((obj) => String(obj.id) === String(id));
   return found ? found.name : String(id)
@@ -944,6 +1127,11 @@ const buildParts = (state) => {
   if (state.namespaces !== null) {
     const names = Object.keys(state.namespaces).map((id) => nameOf(namespaces, id));
     parts.push(names.length > 0 ? names.join('/') : 'no pages');
+  }
+  // only the page types being left out are worth a mention
+  if (state.include !== null) {
+    const left = pageTypes.filter((key) => state.include[key] !== true);
+    parts.push(left.length > 0 ? 'no ' + left.join('/') : 'all page types');
   }
   if (state.writer !== null) {
     parts.push(writers[state.writer] || state.writer);

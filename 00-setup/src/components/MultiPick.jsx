@@ -41,7 +41,11 @@ const MultiPick = ({ list, title, description, onDone, collapseAt = 5 }) => {
       setSelectedIndex((prev) => Math.min(prev + 1, doneIndex))
     }
     if (key.return || key.rightArrow) {
-      onDone(onlyTrue(checked)) // accept the current state from any row
+      if (selectedIndex === moreIndex) {
+        fold.expand() // cursor lands on the first revealed row
+        return
+      }
+      onDone(onlyTrue(checked)) // accept the current state from any other row
       return
     }
     if (input === ' ') {

@@ -6,7 +6,7 @@ const defaultState = {
   format: null, // json, html
   source: null, // meta.wikimedia.org, local
   namespaces: null, // { 0: true, 4: true } by namespace number
-  // include: null, // {disambiguation, redirects}
+  include: null, // { redirects: true, stubs: true, disambiguation: true } page types to keep
   writer: null // sqlite, duckdb
   // properties: null, // {summary, classification}
   // runtime: null //workers, chunks, resume

@@ -17,6 +17,18 @@ const SinglePick = ({ list, title, description, onSelect, collapseAt = 5 }) => {
   const { visible, moreIndex } = fold
   const lastIndex = fold.expanded ? visible.length - 1 : moreIndex
 
+  // the next row (wrapping around) whose label starts with this letter, unfolding the list to reach it
+  const jumpTo = (letter) => {
+    const from = selectedIndex + 1
+    const order = [...list.slice(from), ...list.slice(0, from)]
+    const found = order.find((obj) => String(obj.label).toLowerCase().startsWith(letter))
+    if (!found) {
+      return
+    }
+    fold.expand()
+    setSelectedIndex(list.indexOf(found))
+  }
+
   useInput((input, key) => {
     if (key.upArrow) {
       setSelectedIndex((prev) => Math.max(prev - 1, 0))
@@ -30,6 +42,10 @@ const SinglePick = ({ list, title, description, onSelect, collapseAt = 5 }) => {
         return
       }
       onSelect(visible[selectedIndex].id)
+      return
+    }
+    if (/^[a-z0-9]$/i.test(input) && !key.ctrl && !key.meta) {
+      jumpTo(input.toLowerCase())
     }
   })
   const isLongList = visible.length > 20

@@ -10,6 +10,7 @@ const defaults = {
   maxQueue: 5, // write batches waiting before workers are paused
   batchSize: 1024 * 1024 * 2, // bytes of xml parsed per batch
   namespaces: { 0: true },
+  include: { redirects: true, stubs: true, disambiguation: true }, // page types to keep
   format: 'json-xs' // what each page becomes: json-xs … json-xl, text, html, markdown
 }
 

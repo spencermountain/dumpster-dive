@@ -18,6 +18,8 @@ const writers = {
   none: '→ console'
 }
 
+const pageTypes = ['redirects', 'stubs', 'disambiguation']
+
 const nameOf = (list, id) => {
   const found = list.find((obj) => String(obj.id) === String(id))
   return found ? found.name : String(id)
@@ -42,6 +44,11 @@ const buildParts = (state) => {
   if (state.namespaces !== null) {
     const names = Object.keys(state.namespaces).map((id) => nameOf(namespaces, id))
     parts.push(names.length > 0 ? names.join('/') : 'no pages')
+  }
+  // only the page types being left out are worth a mention
+  if (state.include !== null) {
+    const left = pageTypes.filter((key) => state.include[key] !== true)
+    parts.push(left.length > 0 ? 'no ' + left.join('/') : 'all page types')
   }
   if (state.writer !== null) {
     parts.push(writers[state.writer] || state.writer)
