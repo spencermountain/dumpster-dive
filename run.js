@@ -18,7 +18,7 @@ if (source === 'local' && files.length === 0) {
 }
 // output lands beside this file, as enwiki.duckdb, enwiki.sqlite, enwiki.ndjson ...
 const proj = project === 'wikipedia' ? `${lang}wiki` : `${lang}${project}`
-const writer = await makeWriter(setup.writer, { base: `./${proj}` })
+const writer = await makeWriter(setup.writer, { base: `./${proj}`, format })
 
 await runPool(
   {

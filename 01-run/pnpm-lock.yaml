@@ -23,6 +23,12 @@ importers:
       valtio:
         specifier: ^2.3.2
         version: 2.3.2(react@19.3.1)
+      wtf-plugin-html:
+        specifier: link:../../../wtf_wikipedia/plugins/html
+        version: link:../../../wtf_wikipedia/plugins/html
+      wtf-plugin-markdown:
+        specifier: link:../../../wtf_wikipedia/plugins/markdown
+        version: link:../../../wtf_wikipedia/plugins/markdown
       wtf_wikipedia:
         specifier: link:../../../wtf_wikipedia
         version: link:../../../wtf_wikipedia

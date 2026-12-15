@@ -1,11 +1,17 @@
 import parseXml from './parse-xml.js'
 import wtf from 'wtf_wikipedia'
+import html from 'wtf-plugin-html'
+import markdown from 'wtf-plugin-markdown'
 
-// the non-json output shapes, by the setup dialogue's format id
+// html() and markdown() come from plugins
+wtf.extend(html)
+wtf.extend(markdown)
+
+// the rendered formats: the xs json, plus one property holding the page in that form
 const renders = {
-  text: (doc) => doc.text(),
-  html: (doc) => doc.html(),
-  markdown: (doc) => doc.markdown()
+  text: (doc) => ({ text: doc.text() }),
+  html: (doc) => ({ html: doc.html() }),
+  markdown: (doc) => ({ md: doc.markdown() })
 }
 
 // one page, in the shape the writer will get
@@ -15,7 +21,7 @@ const toFormat = function (doc, format) {
     return doc.json(format.slice(5))
   }
   const render = renders[format] || renders.text
-  return { title: doc.title(), pageID: doc.pageID(), [format]: render(doc) }
+  return Object.assign(doc.json('xs'), render(doc))
 }
 
 // page types a run can leave out, as the setup dialogue's { redirects, stubs, disambiguation } flags

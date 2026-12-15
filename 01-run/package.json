@@ -20,6 +20,8 @@
     "react": "^19.2.0",
     "unbzip2-stream": "^1.4.3",
     "valtio": "^2.3.2",
+    "wtf-plugin-html": "link:../../../wtf_wikipedia/plugins/html",
+    "wtf-plugin-markdown": "link:../../../wtf_wikipedia/plugins/markdown",
     "wtf_wikipedia": "link:../../../wtf_wikipedia"
   },
   "devDependencies": {

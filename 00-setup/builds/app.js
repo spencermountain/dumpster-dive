@@ -824,6 +824,7 @@ const list = [
   { label: 'Json-sm', id: 'json-sm', description: 'Smaller json' },
   { label: 'Json-md', id: 'json-md', description: 'Medium json', isDefault: true },
   { label: 'Json-lg', id: 'json-lg', description: 'Larger json' },
+  { label: 'Json-xl', id: 'json-xl', description: 'Everything, with the wikitext' },
   { label: 'Text', id: 'text', description: 'Cleaned plaintext' },
   { label: 'Html', id: 'html', description: 'Converted to HTML' },
   { label: 'Markdown', id: 'markdown', description: 'Converted to Markdown' }
@@ -840,12 +841,17 @@ const Page$2 = () => {
 };
 
 // a rough runtime for a dump, from its compressed size, or failing that its page count
+// each worker downloads and parses one part file at a time, so a run takes as long as its
+// largest part, or the whole dump split across the workers, whichever is longer
 // measured dec 2026, downloading from wikimedia on a laptop:
-//   nnwiki  182mb  406,298 pages  1m:35s
-//   elwiki  750mb  767,108 pages  4m:37s
-// both rates are the totals of those runs: 932mb and 1.17m pages in 372s
-const BYTES_PER_SEC = 2.5e6;
-const PAGES_PER_SEC = 3150;
+//   nnwiki  182mb               406,298 pages   1m:35s
+//   elwiki  750mb               767,108 pages   4m:37s
+//   ptwiki  2.3gb + 1.8gb     6,237,475 pages  15m:53s   (two parts, two workers)
+// the rates are per worker: 3.2gb of largest-parts in 1,325s
+const BYTES_PER_SEC = 2.4e6;
+const PAGES_PER_SEC = 3500;
+const WORKERS = 2; // 01-run's default
+const PAGES_PER_PART = 3.5e6; // wikimedia splits a dump into parts of roughly this many pages
 const TIMEOUT = 5000; // ms, for all the lookups together
 
 const host = 'https://dumps.wikimedia.org/other/mediawiki_content_current';
@@ -905,8 +911,11 @@ const dumpBytes = async function (lang, project, signal) {
     throw new Error('no dump files listed')
   }
   const bytes = sizes.reduce((sum, n) => sum + n, 0);
-  return { bytes, files: sizes.length }
+  return { bytes, files: sizes.length, largest: Math.max(...sizes) }
 };
+
+// the work the busiest worker gets: its one big part, or an even share of everything
+const perWorker = (total, largest, parts) => Math.max(largest, total / Math.min(WORKERS, parts));
 
 // every page in the wiki, from its own api
 const pageCount = async function (lang, project, signal) {
@@ -923,15 +932,19 @@ const pageCount = async function (lang, project, signal) {
 const getEstimate = async function (lang, project) {
   const signal = AbortSignal.timeout(TIMEOUT);
   try {
-    const { bytes, files } = await dumpBytes(lang, project, signal);
+    const { bytes, files, largest } = await dumpBytes(lang, project, signal);
     const plural = files === 1 ? 'file' : 'files';
-    return { seconds: bytes / BYTES_PER_SEC, basis: `${niceBytes(bytes)} in ${files} ${plural}` }
+    const seconds = perWorker(bytes, largest, files) / BYTES_PER_SEC;
+    return { seconds, basis: `${niceBytes(bytes)} in ${files} ${plural}` }
   } catch {
     // the listing can be missing or slow; try the page count instead
   }
   try {
     const pages = await pageCount(lang, project, signal);
-    return { seconds: pages / PAGES_PER_SEC, basis: `${niceCount(pages)} pages` }
+    // no listing, so guess the parts are even
+    const parts = Math.max(1, Math.ceil(pages / PAGES_PER_PART));
+    const seconds = perWorker(pages, pages / parts, parts) / PAGES_PER_SEC;
+    return { seconds, basis: `${niceCount(pages)} pages` }
   } catch {
     return null
   }
