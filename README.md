@@ -1,39 +1,31 @@
-# dumpster workspace
+<div align="center">
+  <div><b>dumpster-dive</b></div>
+  <div>parse a wikipedia dump</div>
+  <div><code>npm install dumpster-dive</code></div>
+  <div align="center">
+    <sub>
+      by
+      <a href="https://github.com/spencermountain">Spencer Kelly</a>
+    </sub>
+  </div>
+  <img height="25px" src="https://user-images.githubusercontent.com/399657/68221824-09809d80-ffb8-11e9-9ef0-6ed3574b0ce8.png"/>
+</div>
+<!--2nd row-->
+<div align="center">
+  <div>
+    <a href="https://npmjs.org/package/dumpster-dive">
+    <img src="https://img.shields.io/npm/v/dumpster-dive.svg?style=flat-square" />
+  </a>
+  <a href="https://bundlephobia.com/result?p=dumpster-dive">
+    <img src="https://badgen.net/bundlejs/min/dumpster-dive" />
+  </a>
+  </div>
+</div>
+<!-- spacer -->
+<img height="20px" src="https://user-images.githubusercontent.com/399657/68221862-17ceb980-ffb8-11e9-87d4-7b30b6488f16.png"/>
 
-Three pnpm projects:
+> [!NOTE]
+> This library is now database-agnostic, as of 
 
-- [dialogue](./dialogue/): Ink JSX components and a terminal playground.
-- [pageviews](./pageviews/): empty boilerplate for future pageview tools.
-- [pool](./pool/): the `dumpster-lib` parsing library, CLI, types, and tests.
 
-Install dependencies with `pnpm install` (pnpm 11.5.0).
-
-The root keeps shared Ink/React/tsx dependencies, lint tooling, and four scripts:
-
-```sh
-pnpm test       # pool tests
-pnpm watch      # dialogue TUI, restarting when imported files change
-pnpm dialogue   # same dialogue watcher
-pnpm lint       # JavaScript and JSX across the workspace
-```
-
-Each project has a `scratch.jsx` TUI playground and a watcher:
-
-```sh
-pnpm --filter ./dialogue watch
-pnpm --filter ./pool watch
-pnpm --filter ./pageviews watch
-```
-
-You can also run `node --import tsx pool/scratch.jsx` from the root (replace
-`pool` with any project), or `node --import tsx scratch.jsx` inside a project.
-Watch mode restarts the app on changes, resetting component state. Ctrl+C exits
-the TUI; press it again if the watcher remains waiting for changes.
-Previous terminal output is preserved across restarts.
-The parser smoke runner lives in `pool/smoke.js`: run `pnpm --filter ./pool smoke`,
-optionally followed by `/absolute/path/to/dump.xml`.
-
-Each package declares its own Ink/React runtime dependencies,
-so the pool can still be packaged independently. Its package name, `dumpster-lib`,
-exports, and `dumpster` CLI are unchanged. See [pool/README.md](./pool/README.md)
-for the library API. Commands in that README run from `pool/`.
+MIT - PRs welcomed

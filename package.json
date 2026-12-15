@@ -2,7 +2,7 @@
   "name": "dumpster-workspace",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.5.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "test": "pnpm --filter ./pool test",
     "watch": "pnpm --filter ./dialogue watch",
