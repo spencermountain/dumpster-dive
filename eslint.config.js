@@ -1,58 +1,45 @@
-export default [
-  { ignores: ['**/builds/*', './scratch.js'] },
-  {
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
-      globals: {
-        // Node globals
-        console: 'readonly',
-        process: 'readonly',
-        Buffer: 'readonly',
-        setTimeout: 'readonly',
-        clearTimeout: 'readonly',
-        setInterval: 'readonly',
-        clearInterval: 'readonly',
-        __dirname: 'readonly',
-        __filename: 'readonly',
-        // client-side globals
-        self: 'readonly',
-        window: 'readonly',
-        document: 'readonly',
-        fetch: 'readonly',
-        URL: 'readonly',
-        Event: 'readonly'
-      }
-    },
-    // custom rules setup
-    rules: {
-      'no-unused-vars': 'warn',
-      'no-empty': 'warn',
-      'no-undef': 'error',
-      'no-unreachable': 'error',
-      'no-dupe-keys': 'error',
-      'constructor-super': 'error',
-      'no-this-before-super': 'error',
+import react from 'eslint-plugin-react'
 
-      'comma-dangle': ['warn', 'only-multiline'],
-      'max-nested-callbacks': ['warn', 4],
-      'max-params': ['warn', 5],
-      'consistent-return': 'warn',
-      'no-nested-ternary': 'warn',
-      'no-bitwise': 'warn',
-      'no-console': 'warn',
-      'no-duplicate-imports': 'warn',
-      'no-eval': 'error',
-      'no-implied-eval': 'error',
-      'no-mixed-operators': 'error',
-      'no-multi-assign': 'error',
-      'no-self-compare': 'warn',
-      'no-sequences': 'warn',
-      'no-shadow': 'error',
-      'no-unmodified-loop-condition': 'warn',
-      'no-use-before-define': 'warn',
-      'prefer-const': 'off',
-      radix: 'warn'
+export default [
+  { ignores: ['**/builds/**', '**/scratch.js', '**/tests/**'] },
+  {
+    files: ['**/*.{js,jsx}'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { react },
+    rules: {
+      'react/jsx-uses-react': 'error',
+      'react/jsx-uses-vars': 'error',
+      'regexp/no-misleading-capturing-group': 0, //todo remove this
+      'regexp/no-super-linear-backtracking': 0, //todo remove this, too
+      'comma-dangle': [1, 'only-multiline'],
+      quotes: [0, 'single', 'avoid-escape'],
+      'max-nested-callbacks': [1, 4],
+      'max-params': [1, 5],
+      'consistent-return': 1,
+      'no-bitwise': 1,
+      'no-empty': 1,
+      'no-console': 'off',
+      'no-duplicate-imports': 1,
+      'no-eval': 2,
+      'no-implied-eval': 2,
+      'no-mixed-operators': 2,
+      'no-multi-assign': 2,
+      'no-nested-ternary': 1,
+      'no-prototype-builtins': 0,
+      'no-self-compare': 1,
+      'no-sequences': 1,
+      'no-shadow': 2,
+      'no-unmodified-loop-condition': 1,
+      'no-use-before-define': 1,
+      'prefer-const': 0,
+      radix: 1,
+      'no-unused-vars': 1,
+      'regexp/prefer-d': 0,
+      'regexp/prefer-w': 0,
+      'regexp/prefer-range': 0,
+      'regexp/no-unused-capturing-group': 0,
+      'regexp/optimal-quantifier-concatenation': 0,
+      curly: ['warn', 'all']
     }
   }
 ]

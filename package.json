@@ -1,39 +1,31 @@
 {
-  "author": "Spencer Kelly <spencermountain@gmail.com> (https://spencermountain.dev)",
-  "name": "dumpster-dive",
-  "description": "parse a wikipedia dump into json",
-  "version": "6.0.0",
+  "name": "dumpster-workspace",
+  "private": true,
   "type": "module",
-  "bin": {
-    "dumpster": "./bin/dumpster.js"
-  },
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "test": "node --test \"tests/*.test.js\"",
-    "make-fixture": "node ./tests/make-fixture.js",
+    "test": "pnpm --filter ./pool test",
+    "watch": "pnpm --filter ./dialogue watch",
+    "playground": "pnpm --filter ./playground watch",
     "lint": "eslint ."
   },
-  "repository": "github:spencermountain/dumpster-dive",
+  "engines": {
+    "node": ">=20"
+  },
   "prettier": {
     "trailingComma": "none",
-    "semi": true,
+    "semi": false,
     "singleQuote": true,
     "printWidth": 100
   },
-  "engines": {
-    "node": ">=18.3.0"
-  },
-  "main": "./src/index.js",
-  "exports": {
-    ".": "./src/index.js"
-  },
-  "files": [
-    "bin/",
-    "src/"
-  ],
   "dependencies": {
-    "prompts": "^2.4.2",
-    "unbzip2-stream": "^1.4.3",
-    "wtf_wikipedia": "^10.4.2"
+    "@inkjs/ui": "^2.0.0",
+    "ink": "^7.1.1",
+    "react": "^19.2.0",
+    "tsx": "^4.23.15"
   },
-  "license": "MIT"
+  "devDependencies": {
+    "eslint": "^9.39.0",
+    "eslint-plugin-react": "^7.37.5"
+  }
 }

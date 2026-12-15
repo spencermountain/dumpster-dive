@@ -1,4 +1,9 @@
+packages:
+  - 01-cli
+  - 02-fetch
+  - 03-run
+  - 04-pool
+
 allowBuilds:
-  wtf_wikipedia: set this to true or false
-ignoredBuiltDependencies:
-  - wtf_wikipedia
+  esbuild: true
+  wtf_wikipedia: true
