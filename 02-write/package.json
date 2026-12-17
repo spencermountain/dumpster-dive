@@ -9,7 +9,7 @@
     "node": ">=22.13"
   },
   "dependencies": {
-    "@duckdb/node-api": "2.0.0-r.1",
+    "@duckdb/node-api": "catalog:",
     "wtf_wikipedia": "link:../../../wtf_wikipedia"
   }
 }

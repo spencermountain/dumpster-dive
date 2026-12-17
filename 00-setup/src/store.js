@@ -5,6 +5,7 @@ const defaultState = {
   project: null, // wikipedia, wiktionary
   format: null, // json, html
   source: null, // meta.wikimedia.org, local
+  path: null, // a local dump file or folder, only asked for when source is local
   namespaces: null, // { 0: true, 4: true } by namespace number
   include: null, // { redirects: true, stubs: true, disambiguation: true } page types to keep
   writer: null // sqlite, duckdb
@@ -12,6 +13,8 @@ const defaultState = {
   // runtime: null //workers, chunks, resume
 }
 const order = Object.keys(defaultState)
+// the pages this run gets: the path page only exists for a local dump
+const pagesFor = (userState) => order.filter((key) => key !== 'path' || userState.source === 'local')
 const CONFIRM = 'confirm' // final review page, kept out of userState
 
 export const store = proxy({
@@ -19,7 +22,7 @@ export const store = proxy({
   confirmed: false,
   // getters
   get livePage() {
-    const key = order.find((k) => this.userState[k] === null)
+    const key = pagesFor(this.userState).find((k) => this.userState[k] === null)
     if (key === undefined && this.confirmed === false) {
       return CONFIRM
     }
@@ -27,7 +30,7 @@ export const store = proxy({
   },
   // one entry per dialogue page, for the pagination indicator
   get steps() {
-    const steps = order.map((key) => ({ key, done: this.userState[key] !== null }))
+    const steps = pagesFor(this.userState).map((key) => ({ key, done: this.userState[key] !== null }))
     steps.push({ key: CONFIRM, done: this.confirmed })
     return steps
   },
@@ -39,11 +42,12 @@ export const store = proxy({
   // returns false when already on the first page
   goBack: () => {
     const live = store.livePage
-    const i = live === CONFIRM ? order.length : order.indexOf(live)
+    const pages = pagesFor(store.userState)
+    const i = live === CONFIRM ? pages.length : pages.indexOf(live)
     if (i <= 0) {
       return false
     }
-    store.userState[order[i - 1]] = null
+    store.userState[pages[i - 1]] = null
     return true
   }
 })

@@ -1,3 +1,4 @@
+import '../ui/env.js';
 import react, { useState, useEffect, createElement } from 'react';
 import { Text, Box, useInput, useApp, render } from 'ink';
 import { proxy, useSnapshot } from 'valtio';
@@ -133,7 +134,7 @@ const niceBytes = function (bytes) {
 };
 
 // a blank keeps the column aligned while running
-const icons$1 = { running: ' ', paused: '⏸', finished: '✓', stopped: '⏹', error: '✗' };
+const icons$1 = { running: ' ', paused: '⏸', finished: '✓', stopped: '⏹', error: '✗', skipped: '↷' };
 
 const iconFor = function (f) {
   if (f.paused) {
@@ -155,6 +156,9 @@ const StatsLeft = function ({ f }) {
   if (f.status === 'pending') {
     return /*#__PURE__*/react.createElement(Text, { dimColor: true }, " pending")
   }
+  if (f.status === 'skipped') {
+    return /*#__PURE__*/react.createElement(Text, { dimColor: true }, icons$1.skipped, " skipped")
+  }
   return (
     /*#__PURE__*/react.createElement(react.Fragment, null, /*#__PURE__*/react.createElement(Text, { color: f.status === 'error' ? 'red' : undefined }, iconFor(f), " "), /*#__PURE__*/react.createElement(Text, null, f.pages.toLocaleString(), " pages"), /*#__PURE__*/react.createElement(Text, { color: "green" }, ' ', f.complete.toLocaleString(), " kept (", percentOf$1(f.complete, f.pages), "%)"))
   )
@@ -162,7 +166,7 @@ const StatsLeft = function ({ f }) {
 
 // right side: download rate while running, then runtime
 const StatsRight = function ({ f, now }) {
-  if (f.status === 'pending') {
+  if (f.status === 'pending' || f.status === 'skipped') {
     return null
   }
   const running = f.status === 'running';
@@ -182,8 +186,31 @@ const store = proxy({
   finished: false
 });
 
-// copy a boss.state snapshot into the store
-const sync = (state) => Object.assign(store, state);
+// the boss reports every batch and every write, dozens of times a second. the ui only
+// needs a snapshot every so often; fewer renders also means fewer distinct strings in
+// ink's text caches, which never shrink
+const INTERVAL = 250; // ms, four updates a second is plenty for a progress bar
+
+let latest = null; // a snapshot that arrived while the timer was running
+let timer = null;
+// the interval is up: copy the newest held snapshot, if one arrived, and wait again
+const flush = () => {
+  timer = null;
+  if (latest !== null) {
+    Object.assign(store, latest);
+    latest = null;
+    timer = setTimeout(flush, INTERVAL);
+  }
+};
+// copy a boss.state snapshot into the store now, and hold any others until the interval is up
+const sync = (state) => {
+  if (timer !== null) {
+    latest = state;
+    return
+  }
+  Object.assign(store, state);
+  timer = setTimeout(flush, INTERVAL);
+};
 
 // download progress, when the file size is known
 const percentOf = function (f) {
@@ -207,7 +234,7 @@ const barColor = function (f) {
 const MAX_BARS = 6;
 
 // one line standing in for the files not shown: '✓ 3 done · 15 pending'
-const FileCounts = function ({ files }) {
+const FileCounts$1 = function ({ files }) {
   const done = files.filter((f) => f.status !== 'pending' && f.status !== 'running').length;
   const pending = files.filter((f) => f.status === 'pending').length;
   return (
@@ -274,21 +301,21 @@ const App = function ({ boss }) {
   const compact = snap.files.length > MAX_BARS;
   const shown = compact ? snap.files.filter((f) => f.status === 'running') : snap.files;
   return (
-    /*#__PURE__*/react.createElement(Box, { flexDirection: "column", width: 100 }, compact ? /*#__PURE__*/react.createElement(FileCounts, { files: snap.files }) : null, shown.map((f) => (
+    /*#__PURE__*/react.createElement(Box, { flexDirection: "column", width: 100 }, compact ? /*#__PURE__*/react.createElement(FileCounts$1, { files: snap.files }) : null, shown.map((f) => (
         /*#__PURE__*/react.createElement(Bar,
           { key: f.index,
           title: `File #${f.index + 1}`,
           subtitle: niceBytes(f.size),
           percent: percentOf(f),
           color: barColor(f),
-          dim: f.status === 'pending',
+          dim: f.status === 'pending' || f.status === 'skipped',
           left: /*#__PURE__*/react.createElement(StatsLeft, { f: f }),
           right: /*#__PURE__*/react.createElement(StatsRight, { f: f, now: now }) })
       )), /*#__PURE__*/react.createElement(Box, { flexDirection: "column", marginX: 2, paddingTop: 2 }, /*#__PURE__*/react.createElement(Text, null, /*#__PURE__*/react.createElement(Text, { color: "green" }, totals.complete.toLocaleString()), " pages", /*#__PURE__*/react.createElement(Text, { dimColor: true }, '  ', totals.skipped.toLocaleString(), " skipped ", '  ', totals.errors, " errors"), /*#__PURE__*/react.createElement(Text, null, /*#__PURE__*/react.createElement(Text, { color: "blue" }, " ", ' ' + writeQueue.queueLength + ' '), /*#__PURE__*/react.createElement(Text, { dimColor: true }, "write backlog")))), /*#__PURE__*/react.createElement(Box, { flexDirection: "column", marginX: 2, marginTop: 1 }, /*#__PURE__*/react.createElement(Menu, { items: items, onPick: onPick }), /*#__PURE__*/react.createElement(Text, { dimColor: true }, "↑↓ to choose, enter to pick · p pauses, esc or ctrl-c quits")))
   )
 };
 
-const icons = { finished: '✓', stopped: '⏹', error: '✗', pending: '·', running: '·' };
+const icons = { finished: '✓', stopped: '⏹', error: '✗', pending: '·', running: '·', skipped: '↷' };
 const colors = { finished: 'green', stopped: 'yellow', error: 'red' };
 
 // a label in grey, then its value
@@ -302,7 +329,18 @@ const Row = function ({ label, children }) {
 const FileLine = function ({ f }) {
   const color = colors[f.status] || 'grey';
   return (
-    /*#__PURE__*/react.createElement(Box, null, /*#__PURE__*/react.createElement(Text, { color: color }, icons[f.status] || ' ', " "), /*#__PURE__*/react.createElement(Box, { width: 9 }, /*#__PURE__*/react.createElement(Text, null, "File #", f.index + 1)), /*#__PURE__*/react.createElement(Box, { width: 7 }, /*#__PURE__*/react.createElement(Text, { dimColor: true }, niceBytes(f.size))), /*#__PURE__*/react.createElement(Text, null, f.pages.toLocaleString(), " pages "), /*#__PURE__*/react.createElement(Text, { color: "green" }, f.complete.toLocaleString(), " kept "), /*#__PURE__*/react.createElement(Text, { dimColor: true }, f.startedAt ? niceTime((f.finishedAt || Date.now()) - f.startedAt) : 'not started'))
+    /*#__PURE__*/react.createElement(Box, null, /*#__PURE__*/react.createElement(Text, { color: color }, icons[f.status] || ' ', " "), /*#__PURE__*/react.createElement(Box, { width: 9 }, /*#__PURE__*/react.createElement(Text, null, "File #", f.index + 1)), /*#__PURE__*/react.createElement(Box, { width: 7 }, /*#__PURE__*/react.createElement(Text, { dimColor: true }, niceBytes(f.size))), f.status === 'skipped' ? (
+        /*#__PURE__*/react.createElement(Text, { dimColor: true }, "skipped, done by an earlier run")
+      ) : (
+        /*#__PURE__*/react.createElement(FileCounts, { f: f })
+      ))
+  )
+};
+
+// pages seen and kept, and how long the file took
+const FileCounts = function ({ f }) {
+  return (
+    /*#__PURE__*/react.createElement(react.Fragment, null, /*#__PURE__*/react.createElement(Text, null, f.pages.toLocaleString(), " pages "), /*#__PURE__*/react.createElement(Text, { color: "green" }, f.complete.toLocaleString(), " kept "), /*#__PURE__*/react.createElement(Text, { dimColor: true }, f.startedAt ? niceTime((f.finishedAt || Date.now()) - f.startedAt) : 'not started'))
   )
 };
 
@@ -319,7 +357,7 @@ const Summary = function ({ state, opts = {}, extra = [] }) {
     .filter(Boolean)
     .join(' ');
   return (
-    /*#__PURE__*/react.createElement(Box, { flexDirection: "column", marginY: 1, marginX: 2, paddingTop: 3 }, /*#__PURE__*/react.createElement(Text, null, /*#__PURE__*/react.createElement(Text, { bold: true, color: ending ? 'yellow' : 'green' }, ending ? '⏹' : '✓', " ", title), /*#__PURE__*/react.createElement(Text, { dimColor: true }, where ? `  ${where}` : '')), /*#__PURE__*/react.createElement(Text, { dimColor: true }, '─'.repeat(60)), /*#__PURE__*/react.createElement(Row, { label: "files" }, jobs.done, " / ", jobs.total, " complete"), /*#__PURE__*/react.createElement(Box, { flexDirection: "column", marginLeft: 10, marginBottom: 1 }, files.map((f) => (
+    /*#__PURE__*/react.createElement(Box, { flexDirection: "column", marginY: 1, marginX: 2, paddingTop: 3 }, /*#__PURE__*/react.createElement(Text, null, /*#__PURE__*/react.createElement(Text, { bold: true, color: ending ? 'yellow' : 'green' }, ending ? '⏹' : '✓', " ", title), /*#__PURE__*/react.createElement(Text, { dimColor: true }, where ? `  ${where}` : '')), /*#__PURE__*/react.createElement(Text, { dimColor: true }, '─'.repeat(60)), /*#__PURE__*/react.createElement(Row, { label: "files" }, jobs.done, " / ", jobs.total, " complete", jobs.skipped ? /*#__PURE__*/react.createElement(Text, { dimColor: true }, ", ", jobs.skipped, " skipped") : null), /*#__PURE__*/react.createElement(Box, { flexDirection: "column", marginLeft: 10, marginBottom: 1 }, files.map((f) => (
           /*#__PURE__*/react.createElement(FileLine, { key: f.index, f: f })
         ))), /*#__PURE__*/react.createElement(Row, { label: "pages" }, totals.pages.toLocaleString(), " seen"), /*#__PURE__*/react.createElement(Row, { label: "kept" }, /*#__PURE__*/react.createElement(Text, { color: "green" }, totals.complete.toLocaleString()), " (", percentOf$1(totals.complete, totals.pages), "%)"), /*#__PURE__*/react.createElement(Row, { label: "skipped" }, totals.skipped.toLocaleString()), /*#__PURE__*/react.createElement(Row, { label: "errors" }, /*#__PURE__*/react.createElement(Text, { color: totals.errors ? 'red' : undefined }, totals.errors)), /*#__PURE__*/react.createElement(Box, { marginTop: 1, flexDirection: "column" }, /*#__PURE__*/react.createElement(Row, { label: "written" }, /*#__PURE__*/react.createElement(Text, { color: "cyan" }, totals.written.toLocaleString()), " articles in", ' ', writeQueue.completed, " batches", writeQueue.errors ? /*#__PURE__*/react.createElement(Text, { color: "red" }, " (", writeQueue.errors, " failed)") : ''), extra.map(([label, value]) => (
           /*#__PURE__*/react.createElement(Row, { key: label, label: label }, String(value))
@@ -327,11 +365,18 @@ const Summary = function ({ state, opts = {}, extra = [] }) {
   )
 };
 
+// production react, before react loads (kept as a separate import by rollup.config.js)
+
+const MAX_FPS = 8;
+
 // mount the ui around a running boss; returns a handle to close it
 const start = function (boss) {
   const app = render(createElement(App, { boss }), {
     alternateScreen: false,
-    exitOnCtrlC: true
+    exitOnCtrlC: true,
+    // ink redraws up to 30 times a second by default; a progress page needs far fewer, and
+    // every redraw adds to text caches inside ink that never shrink
+    maxFps: MAX_FPS
   });
   let closed = false;
   // clear wipes the live page from the terminal instead of leaving its last frame

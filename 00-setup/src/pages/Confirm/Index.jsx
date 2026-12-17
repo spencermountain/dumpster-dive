@@ -4,13 +4,14 @@ import { useSnapshot } from 'valtio'
 import { store } from '../../store.js'
 import Header from '../../components/Header.jsx'
 import namespaces from '../Namespace/namespaces.js'
-import getEstimate, { niceTime } from './estimate.js'
+import getEstimate, { estimateFiles, niceTime } from './estimate.js'
 
 const labels = {
   lang: 'Language',
   project: 'Project',
   format: 'Format',
   source: 'Source',
+  path: 'File',
   namespaces: 'Namespaces',
   include: 'Include',
   writer: 'Writer'
@@ -41,6 +42,10 @@ const useEstimate = (userState) => {
   const [estimate, setEstimate] = useState(undefined)
   useEffect(() => {
     let live = true
+    if (userState.source === 'local') {
+      setEstimate(estimateFiles(userState.path))
+      return undefined
+    }
     if (userState.source !== 'wikimedia') {
       setEstimate(null)
       return undefined
@@ -53,7 +58,7 @@ const useEstimate = (userState) => {
     return () => {
       live = false
     }
-  }, [userState.lang, userState.project, userState.source])
+  }, [userState.lang, userState.project, userState.source, userState.path])
   return estimate
 }
 
@@ -121,7 +126,7 @@ const Page = () => {
         paddingBottom={1}
         marginLeft={4}
       >
-        {Object.keys(labels).map((key) => (
+        {Object.keys(labels).filter((key) => userState[key] !== null).map((key) => (
           <Box key={key} height={1}>
             <Text dimColor>{labels[key].padEnd(12)}</Text>
             <Text color="green">{format(key, userState[key])}</Text>

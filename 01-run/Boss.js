@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads'
+import { getHeapStatistics } from 'node:v8'
 import { EventEmitter } from 'node:events'
 import { JobQueue } from './lib/JobQueue.js'
 
@@ -55,7 +56,13 @@ class Boss extends EventEmitter {
     super()
     this.opts = opts
     this.files = jobs.map(makeFileState)
-    this.jobs = [...jobs] // dump files still to assign
+    // resuming: the first skipFiles dump files were finished by an earlier run
+    const skip = Math.min(opts.skipFiles || 0, jobs.length)
+    this.files.slice(0, skip).forEach((file) => {
+      file.status = 'skipped'
+    })
+    this.skipped = skip
+    this.jobs = jobs.slice(skip) // dump files still to assign
     this.jobsDone = 0
     this.workers = []
     this.threads = []
@@ -83,16 +90,20 @@ class Boss extends EventEmitter {
     this.init()
   }
   init() {
-    // no point in more workers than files
-    const count = Math.min(this.opts.workerCount || 2, this.files.length)
+    // no point in more workers than files left to do
+    const count = Math.min(this.opts.workerCount || 2, this.jobs.length)
     // functions (writer, summary hooks) cannot cross into a worker thread
     const opts = Object.fromEntries(
       Object.entries(this.opts).filter(([, value]) => typeof value !== 'function')
     )
+    // with a limit set, a worker that runs out of heap fails on its own, as an 'error' then an
+    // 'exit', and the run goes on without it; with none set, the whole process aborts
+    const maxOldGenerationSizeMb = this.opts.workerHeapMb || Math.floor(getHeapStatistics().heap_size_limit / 1e6)
     for (let i = 0; i < count; i++) {
       const thread = new Worker(new URL('./worker/index.js', import.meta.url), {
         type: 'module',
-        workerData: { index: i, opts }
+        workerData: { index: i, opts },
+        resourceLimits: { maxOldGenerationSizeMb }
       })
       thread.on('message', (msg) => this.handleMessage(i, msg))
       thread.on('error', (err) => this.handleError(i, err))
@@ -125,7 +136,7 @@ class Boss extends EventEmitter {
       files,
       totals,
       writeQueue: this.writeQueue.status,
-      jobs: { total: this.files.length, pending: this.jobs.length, done: this.jobsDone },
+      jobs: { total: this.files.length, pending: this.jobs.length, done: this.jobsDone, skipped: this.skipped },
       ending: this.ending,
       finished: this.finished,
       startedAt: this.startedAt,
@@ -137,6 +148,10 @@ class Boss extends EventEmitter {
   }
   start() {
     this.workers.forEach((worker) => this.assignNext(worker))
+    // nothing left to do (every file skipped): finish, once the caller has had a tick to listen
+    if (this.workers.length === 0) {
+      setImmediate(() => this.checkDone())
+    }
   }
   // hand the next dump file to a worker, or retire it
   assignNext(worker) {

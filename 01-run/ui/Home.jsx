@@ -110,7 +110,7 @@ const App = function ({ boss }) {
           subtitle={niceBytes(f.size)}
           percent={percentOf(f)}
           color={barColor(f)}
-          dim={f.status === 'pending'}
+          dim={f.status === 'pending' || f.status === 'skipped'}
           left={<StatsLeft f={f} />}
           right={<StatsRight f={f} now={now} />}
         />

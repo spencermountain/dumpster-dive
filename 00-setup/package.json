@@ -9,7 +9,7 @@
     "builds"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "node run.js",
@@ -22,16 +22,16 @@
     "test": "pnpm run build && node --test tests/*.test.js"
   },
   "dependencies": {
-    "@pppp606/ink-chart": "^0.2.8",
-    "ink": "^7.1.1",
-    "ink-link": "^5.0.0",
-    "ink-scroll-list": "^0.5.0",
-    "ink-spinner": "^5.0.0",
-    "react": "^19.2.0",
-    "valtio": "^2.3.2"
+    "@pppp606/ink-chart": "catalog:",
+    "ink": "catalog:",
+    "ink-link": "catalog:",
+    "ink-scroll-list": "catalog:",
+    "ink-spinner": "catalog:",
+    "react": "catalog:",
+    "valtio": "catalog:"
   },
   "devDependencies": {
-    "rollup": "^4.63.5",
-    "tsx": "^4.23.15"
+    "rollup": "catalog:",
+    "tsx": "catalog:"
   }
 }

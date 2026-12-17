@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import startPool from '../01-run/index.js'
 import makeWriter from '../02-write/index.js'
 
-// the smallest wikipedia: one ~1mb part, downloaded from wikimedia on each run
-const opts = { lang: 'srn', project: 'wikipedia', format: 'json-xs' }
+// the smallest wikipedia: one ~1mb part, kept in ./fixtures so the tests run offline
+// (the same file the pool would download, so it also covers reading a local dump)
+const fixture = fileURLToPath(new URL('./fixtures/srnwiki-2026-12-01-p2p4050.xml.bz2', import.meta.url))
+const opts = { lang: 'srn', project: 'wikipedia', format: 'json-xs', files: [fixture] }
 const dir = await mkdtemp(join(tmpdir(), 'dumpster-srn-'))
 after(() => rm(dir, { recursive: true, force: true }))
 

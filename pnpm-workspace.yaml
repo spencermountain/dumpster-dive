@@ -1,9 +1,25 @@
 packages:
-  - 01-cli
-  - 02-fetch
-  - 03-run
-  - 04-pool
+  - 00-setup
+  - 01-run
+  - 02-write
 
+# one pinned version of every shared dependency; the packages refer to these with "catalog:"
+catalog:
+  '@duckdb/node-api': 2.0.0-r.1
+  '@pppp606/ink-chart': 0.2.8
+  bzip2-codec: 2.0.1
+  eslint: 9.39.5
+  eslint-plugin-react: 7.37.5
+  ink: 7.1.1
+  ink-link: 5.0.0
+  ink-scroll-list: 0.5.0
+  ink-spinner: 5.0.0
+  react: 19.3.1
+  rollup: 4.71.0
+  tsx: 4.23.15
+  unbzip2-stream: 1.4.3
+  valtio: 2.3.2
+
+# tsx needs esbuild's install script
 allowBuilds:
   esbuild: true
-  wtf_wikipedia: true

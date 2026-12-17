@@ -5,7 +5,8 @@ import { pathFor } from './_lib.js'
 // one json object per line, in whatever shape the parse step produced
 const makeWriter = async function (opts = {}) {
   const path = pathFor(opts, 'ndjson')
-  const stream = createWriteStream(path)
+  // a resumed run adds to the file
+  const stream = createWriteStream(path, { flags: opts.append ? 'a' : 'w' })
   let rows = 0
   let bytes = 0
 

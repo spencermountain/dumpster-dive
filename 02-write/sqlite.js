@@ -1,30 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
-import { pathFor, columns as xsColumns, sizeOf, extraOf } from './_lib.js'
+import { readSchema, pathFor, sizeOf, extraOf } from './_lib.js'
 
-// one row per page in a sqlite file. needs node 22.13 or newer
-// the xs columns are plain; anything nested (categories, infobox, sections) is json text,
+// one row per page in a sqlite file, using wtf_wikipedia's sqlite schema for the run's json size.
+// needs node 22.13 or newer. anything nested (categories, infobox, sections) is json text,
 // so query it with json_extract(). booleans are 0/1
-
-const xsTypes = {
-  title: 'TEXT',
-  pageID: 'INTEGER',
-  wikidata: 'TEXT',
-  description: 'TEXT',
-  intro: 'TEXT',
-  image: 'TEXT',
-  categories: 'TEXT',
-  redirect: 'TEXT',
-  isDisambiguation: 'INTEGER',
-  isStub: 'INTEGER'
-}
-// the top-level keys each json size adds, all stored as json text
-const added = {
-  xs: [],
-  sm: ['infobox', 'sections'],
-  md: ['infobox', 'sections'],
-  lg: ['infobox', 'sections'],
-  xl: ['infobox', 'sections', 'wiki']
-}
 
 // sqlite takes numbers, strings, null - not booleans, objects or undefined
 const toValue = function (val) {
@@ -44,12 +23,20 @@ const makeWriter = async function (opts = {}) {
   const path = pathFor(opts, 'sqlite')
   const size = sizeOf(opts.format)
   const extra = extraOf(opts.format)
-  const columns = [...xsColumns, ...(added[size] || []), ...(extra ? [extra] : [])]
-  const defs = columns.map((col) => `${col} ${xsTypes[col] || 'TEXT'}`)
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL')
-  db.exec('DROP TABLE IF EXISTS pages')
-  db.exec(`CREATE TABLE pages (${defs.join(', ')})`)
+  // a fresh table, unless this run resumes an earlier one
+  if (!opts.append) {
+    db.exec('DROP TABLE IF EXISTS pages')
+  }
+  const schema = await readSchema('sqlite', size)
+  db.exec(schema.replace('CREATE TABLE pages', 'CREATE TABLE IF NOT EXISTS pages'))
+  // the table's columns, in order, so inserts follow whatever the schema says
+  const has = () => db.prepare('PRAGMA table_info(pages)').all().map((row) => row.name)
+  if (extra && !has().includes(extra)) {
+    db.exec(`ALTER TABLE pages ADD COLUMN ${extra} TEXT`)
+  }
+  const columns = has()
   const insert = db.prepare(
     `INSERT INTO pages (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
   )

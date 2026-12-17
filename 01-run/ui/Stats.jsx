@@ -3,7 +3,7 @@ import { Text } from 'ink'
 import { niceTime, niceRate, percentOf } from './_lib.js'
 
 // a blank keeps the column aligned while running
-const icons = { running: ' ', paused: '⏸', finished: '✓', stopped: '⏹', error: '✗' }
+const icons = { running: ' ', paused: '⏸', finished: '✓', stopped: '⏹', error: '✗', skipped: '↷' }
 
 const iconFor = function (f) {
   if (f.paused) {
@@ -25,6 +25,9 @@ const StatsLeft = function ({ f }) {
   if (f.status === 'pending') {
     return <Text dimColor> pending</Text>
   }
+  if (f.status === 'skipped') {
+    return <Text dimColor>{icons.skipped} skipped</Text>
+  }
   return (
     <>
       <Text color={f.status === 'error' ? 'red' : undefined}>{iconFor(f)} </Text>
@@ -39,7 +42,7 @@ const StatsLeft = function ({ f }) {
 
 // right side: download rate while running, then runtime
 const StatsRight = function ({ f, now }) {
-  if (f.status === 'pending') {
+  if (f.status === 'pending' || f.status === 'skipped') {
     return null
   }
   const running = f.status === 'running'

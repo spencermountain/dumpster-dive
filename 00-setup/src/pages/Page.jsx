@@ -8,6 +8,7 @@ import Namespace from './Namespace/Index.jsx'
 import Include from './Include/Index.jsx'
 import Project from './Project/Index.jsx'
 import Source from './Source/Index.jsx'
+import Path from './Path/Index.jsx'
 import Writer from './Writer/Index.jsx'
 import Format from './Format/Index.jsx'
 import Confirm from './Confirm/Index.jsx'
@@ -18,6 +19,7 @@ const pages = {
   namespaces: Namespace,
   include: Include,
   source: Source,
+  path: Path,
   writer: Writer,
   format: Format,
   confirm: Confirm

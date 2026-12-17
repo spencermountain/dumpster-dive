@@ -1,3 +1,5 @@
+import { lookAt } from '../Path/files.js'
+
 // a rough runtime for a dump, from its compressed size, or failing that its page count
 // each worker downloads and parses one part file at a time, so a run takes as long as its
 // largest part, or the whole dump split across the workers, whichever is longer
@@ -11,6 +13,8 @@ const PAGES_PER_SEC = 3500
 const WORKERS = 2 // 01-run's default
 const PAGES_PER_PART = 3.5e6 // wikimedia splits a dump into parts of roughly this many pages
 const TIMEOUT = 5000 // ms, for all the lookups together
+// a plain .xml dump is about this many times the size of its .bz2
+const XML_RATIO = 5
 
 const host = 'https://dumps.wikimedia.org/other/mediawiki_content_current'
 
@@ -108,5 +112,19 @@ const getEstimate = async function (lang, project) {
   }
 }
 
-export { niceTime, niceBytes, niceCount }
+// a local file or folder of them: parsing runs at about the download rate, so the same
+// bytes-per-second applies. null when nothing is there
+const estimateFiles = function (path) {
+  const files = lookAt(path)
+  if (!files || files.length === 0) {
+    return null
+  }
+  const sizes = files.map((f) => (f.path.endsWith('.bz2') ? f.size : f.size / XML_RATIO))
+  const bytes = sizes.reduce((sum, n) => sum + n, 0)
+  const plural = files.length === 1 ? 'file' : 'files'
+  const seconds = perWorker(bytes, Math.max(...sizes), sizes.length) / BYTES_PER_SEC
+  return { seconds, basis: `${niceBytes(bytes)} in ${files.length} ${plural}` }
+}
+
+export { niceTime, niceBytes, niceCount, estimateFiles }
 export default getEstimate

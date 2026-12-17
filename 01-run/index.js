@@ -11,7 +11,9 @@ const defaults = {
   batchSize: 1024 * 1024 * 2, // bytes of xml parsed per batch
   namespaces: { 0: true },
   include: { redirects: true, stubs: true, disambiguation: true }, // page types to keep
-  format: 'json-xs' // what each page becomes: json-xs … json-xl, text, html, markdown
+  format: 'json-xs', // what each page becomes: json-xs … json-xl, text, html, markdown
+  skipFiles: 0, // resume: dump files, in order, that an earlier run already finished
+  workerHeapMb: null // heap each worker thread may use; by default the main thread's own limit
 }
 
 const makeUrl = function (opts, file) {

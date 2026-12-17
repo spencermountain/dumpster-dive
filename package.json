@@ -4,13 +4,13 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
+    "build": "pnpm -r run build",
     "test": "node --test tests/",
-    "watch": "pnpm --filter ./dialogue watch",
-    "playground": "pnpm --filter ./playground watch",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "start": "node run.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "prettier": {
     "trailingComma": "none",
@@ -18,14 +18,8 @@
     "singleQuote": true,
     "printWidth": 100
   },
-  "dependencies": {
-    "@inkjs/ui": "^2.0.0",
-    "ink": "^7.1.1",
-    "react": "^19.2.0",
-    "tsx": "^4.23.15"
-  },
   "devDependencies": {
-    "eslint": "^9.39.0",
-    "eslint-plugin-react": "^7.37.5"
+    "eslint": "catalog:",
+    "eslint-plugin-react": "catalog:"
   }
 }

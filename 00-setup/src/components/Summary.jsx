@@ -1,4 +1,5 @@
 import React from 'react'
+import { basename } from 'node:path'
 import { Text, Box } from 'ink'
 import { useSnapshot } from 'valtio'
 import { store } from '../store.js'
@@ -40,6 +41,9 @@ const buildParts = (state) => {
   }
   if (state.source !== null) {
     parts.push(sources[state.source] || state.source)
+  }
+  if (state.path !== null) {
+    parts.push(basename(state.path))
   }
   if (state.namespaces !== null) {
     const names = Object.keys(state.namespaces).map((id) => nameOf(namespaces, id))

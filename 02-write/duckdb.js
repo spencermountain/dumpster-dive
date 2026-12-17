@@ -1,18 +1,17 @@
-import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { totalmem } from 'node:os'
 import { DuckDBInstance } from '@duckdb/node-api'
-import { pathFor, sizeOf, extraOf } from './_lib.js'
+import { readSchema, pathFor, sizeOf, extraOf } from './_lib.js'
 
 // one row per page in a duckdb file, using wtf_wikipedia's schema for the run's json size
 // text/html/markdown runs get the xs table plus one text column
 // a real writer plugin lives in its own repo; this one exists so a full run can be queried
 
-// the CREATE TABLE shipped with the parser, for one size
-const readSchema = async function (size) {
-  const pkg = fileURLToPath(import.meta.resolve('wtf_wikipedia/package.json'))
-  const file = new URL(`./schema/duckdb/${size}.sql`, `file://${pkg}`)
-  return readFile(file, 'utf8')
-}
+// duckdb takes 80% of ram by default. beside two parsing workers and a decoder that pushes a
+// laptop into swap, and the whole run stalls for a minute at every checkpoint
+// (afwiki at xl on an 8gb machine: 288s uncapped, 165s at 1gb). a quarter of ram is plenty
+const MEMORY_SHARE = 0.25
+const MIN_MEMORY_MB = 512
+const THREADS = 2
 
 // the table's columns as from_json's structure, eg. [{"title":"VARCHAR","categories":"VARCHAR[]",...}]
 // taking the types from the table keeps nested structs and JSON columns in step with the schema
@@ -29,11 +28,19 @@ const makeWriter = async function (opts = {}) {
   const extra = extraOf(opts.format)
   const db = await DuckDBInstance.create(path)
   const conn = await db.connect()
-  // each run starts from an empty table
-  await conn.run('DROP TABLE IF EXISTS pages')
-  await conn.run(await readSchema(size))
+  const memoryMb = Math.max(MIN_MEMORY_MB, Math.floor((totalmem() / 1e6) * MEMORY_SHARE))
+  await conn.run(`SET memory_limit = '${memoryMb}MB'`)
+  await conn.run(`SET threads = ${THREADS}`)
+  // rows arrive in dump order anyway, and keeping that order costs memory on insert
+  await conn.run('SET preserve_insertion_order = false')
+  // each run starts from an empty table, unless it resumes an earlier one
+  if (!opts.append) {
+    await conn.run('DROP TABLE IF EXISTS pages')
+  }
+  const schema = await readSchema('duckdb', size)
+  await conn.run(schema.replace('CREATE TABLE pages', 'CREATE TABLE IF NOT EXISTS pages'))
   if (extra) {
-    await conn.run(`ALTER TABLE pages ADD COLUMN ${extra} VARCHAR`)
+    await conn.run(`ALTER TABLE pages ADD COLUMN IF NOT EXISTS ${extra} VARCHAR`)
   }
   // one batch of pages arrives as a json string, and lands as rows
   const structure = await structureOf(conn)

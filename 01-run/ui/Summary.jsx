@@ -2,7 +2,7 @@ import React from 'react'
 import { Box, Text } from 'ink'
 import { niceTime, niceRate, niceBytes, percentOf } from './_lib.js'
 
-const icons = { finished: '✓', stopped: '⏹', error: '✗', pending: '·', running: '·' }
+const icons = { finished: '✓', stopped: '⏹', error: '✗', pending: '·', running: '·', skipped: '↷' }
 const colors = { finished: 'green', stopped: 'yellow', error: 'red' }
 
 // a label in grey, then its value
@@ -29,12 +29,25 @@ const FileLine = function ({ f }) {
       <Box width={7}>
         <Text dimColor>{niceBytes(f.size)}</Text>
       </Box>
+      {f.status === 'skipped' ? (
+        <Text dimColor>skipped, done by an earlier run</Text>
+      ) : (
+        <FileCounts f={f} />
+      )}
+    </Box>
+  )
+}
+
+// pages seen and kept, and how long the file took
+const FileCounts = function ({ f }) {
+  return (
+    <>
       <Text>{f.pages.toLocaleString()} pages </Text>
       <Text color="green">{f.complete.toLocaleString()} kept </Text>
       <Text dimColor>
         {f.startedAt ? niceTime((f.finishedAt || Date.now()) - f.startedAt) : 'not started'}
       </Text>
-    </Box>
+    </>
   )
 }
 
@@ -61,6 +74,7 @@ const Summary = function ({ state, opts = {}, extra = [] }) {
       <Text dimColor>{'─'.repeat(60)}</Text>
       <Row label="files">
         {jobs.done} / {jobs.total} complete
+        {jobs.skipped ? <Text dimColor>, {jobs.skipped} skipped</Text> : null}
       </Row>
       <Box flexDirection="column" marginLeft={10} marginBottom={1}>
         {files.map((f) => (

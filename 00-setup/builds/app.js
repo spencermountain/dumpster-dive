@@ -2,12 +2,16 @@ import react, { useState, useEffect, useRef, useCallback, createElement } from '
 import { useStdin, useInput, Text, Box, useApp, render } from 'ink';
 import { proxy, useSnapshot, subscribe, snapshot } from 'valtio';
 import { ScrollList } from 'ink-scroll-list';
+import { statSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, basename } from 'node:path';
 
 const defaultState = {
   lang: null,
   project: null, // wikipedia, wiktionary
   format: null, // json, html
   source: null, // meta.wikimedia.org, local
+  path: null, // a local dump file or folder, only asked for when source is local
   namespaces: null, // { 0: true, 4: true } by namespace number
   include: null, // { redirects: true, stubs: true, disambiguation: true } page types to keep
   writer: null // sqlite, duckdb
@@ -15,6 +19,8 @@ const defaultState = {
   // runtime: null //workers, chunks, resume
 };
 const order = Object.keys(defaultState);
+// the pages this run gets: the path page only exists for a local dump
+const pagesFor = (userState) => order.filter((key) => key !== 'path' || userState.source === 'local');
 const CONFIRM = 'confirm'; // final review page, kept out of userState
 
 const store = proxy({
@@ -22,7 +28,7 @@ const store = proxy({
   confirmed: false,
   // getters
   get livePage() {
-    const key = order.find((k) => this.userState[k] === null);
+    const key = pagesFor(this.userState).find((k) => this.userState[k] === null);
     if (key === undefined && this.confirmed === false) {
       return CONFIRM
     }
@@ -30,7 +36,7 @@ const store = proxy({
   },
   // one entry per dialogue page, for the pagination indicator
   get steps() {
-    const steps = order.map((key) => ({ key, done: this.userState[key] !== null }));
+    const steps = pagesFor(this.userState).map((key) => ({ key, done: this.userState[key] !== null }));
     steps.push({ key: CONFIRM, done: this.confirmed });
     return steps
   },
@@ -42,11 +48,12 @@ const store = proxy({
   // returns false when already on the first page
   goBack: () => {
     const live = store.livePage;
-    const i = live === CONFIRM ? order.length : order.indexOf(live);
+    const pages = pagesFor(store.userState);
+    const i = live === CONFIRM ? pages.length : pages.indexOf(live);
     if (i <= 0) {
       return false
     }
-    store.userState[order[i - 1]] = null;
+    store.userState[pages[i - 1]] = null;
     return true
   }
 });
@@ -560,7 +567,7 @@ const round = (num) => {
   return num
 };
 
-const Page$8 = () => {
+const Page$9 = () => {
   // language is chosen before the project, so counts are wikipedia article counts
   const list = langs.map((obj) => {
     return {
@@ -709,7 +716,7 @@ const list$5 = namespaces.map((obj) => {
   }
 });
 
-const Page$7 = () => {
+const Page$8 = () => {
   return (
     /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(MultiPick,
         { title: "Namespaces",
@@ -731,7 +738,7 @@ const list$4 = [
   }
 ];
 
-const Page$6 = () => {
+const Page$7 = () => {
   return (
     /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(MultiPick,
         { title: "Include",
@@ -767,7 +774,7 @@ const list$3 = projects.map((obj) => {
   }
 });
 
-const Page$5 = () => {
+const Page$6 = () => {
   return (
     /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(SinglePick,
         { title: "Project",
@@ -779,7 +786,7 @@ const Page$5 = () => {
 
 const list$2 = [
   { label: 'Download', id: 'wikimedia', description: 'from wikimedia.org', isDefault: true },
-  { label: 'Local Dump', id: 'local', description: 'Use a local .gz file' },
+  { label: 'Local Dump', id: 'local', description: 'a .xml.bz2 file, or a folder of them' },
   {
     label: 'Third-party Download ↗',
     id: 'third-party',
@@ -787,7 +794,7 @@ const list$2 = [
   }
 ];
 
-const Page$4 = () => {
+const Page$5 = () => {
   return (
     /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(SinglePick,
         { title: "Source",
@@ -797,47 +804,29 @@ const Page$4 = () => {
   )
 };
 
-const list$1 = [
-  {
-    label: 'Filesystem',
-    id: 'filesystem',
-    description: 'Pages as individual files',
-    isDefault: true
-  },
-  { label: 'DuckDb', id: 'duckdb', description: 'Pages as rows in DuckDb' },
-  { label: 'Sqlite', id: 'sqlite', description: 'Pages as rows in Sqlite' },
-  { label: 'None', id: 'none', description: 'Console-only' }
-];
+const isDump = (name) => /\.xml(\.bz2)?$/.test(name);
 
-const Page$3 = () => {
-  return (
-    /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(SinglePick,
-        { title: "Writer",
-        description: "Where the output should be written",
-        list: list$1,
-        onSelect: (id) => (store.userState.writer = id) }))
-  )
-};
+// '~/x' → '/Users/me/x', and 'a\ b' (a path dragged into the terminal) → 'a b'
+const cleanPath = (text) => text.trim().replace(/\\ /g, ' ').replace(/^~(?=\/|$)/, homedir());
 
-const list = [
-  { label: 'Json-xs', id: 'json-xs', description: 'Page metadata only' },
-  { label: 'Json-sm', id: 'json-sm', description: 'Smaller json' },
-  { label: 'Json-md', id: 'json-md', description: 'Medium json', isDefault: true },
-  { label: 'Json-lg', id: 'json-lg', description: 'Larger json' },
-  { label: 'Json-xl', id: 'json-xl', description: 'Everything, with the wikitext' },
-  { label: 'Text', id: 'text', description: 'Cleaned plaintext' },
-  { label: 'Html', id: 'html', description: 'Converted to HTML' },
-  { label: 'Markdown', id: 'markdown', description: 'Converted to Markdown' }
-];
-
-const Page$2 = () => {
-  return (
-    /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(SinglePick,
-        { title: "Output Format",
-        description: "What shape should the output be in?",
-        list: list,
-        onSelect: (id) => (store.userState.format = id) }))
-  )
+// the dump files at a path, as [{ path, size }]: the file itself, or every dump in the folder
+// null when there is nothing there
+const lookAt = function (path) {
+  try {
+    const stats = statSync(path);
+    if (!stats.isDirectory()) {
+      return [{ path, size: stats.size }]
+    }
+    return readdirSync(path)
+      .filter(isDump)
+      .sort()
+      .map((name) => {
+        const file = join(path, name);
+        return { path: file, size: statSync(file).size }
+      })
+  } catch {
+    return null
+  }
 };
 
 // a rough runtime for a dump, from its compressed size, or failing that its page count
@@ -853,6 +842,8 @@ const PAGES_PER_SEC = 3500;
 const WORKERS = 2; // 01-run's default
 const PAGES_PER_PART = 3.5e6; // wikimedia splits a dump into parts of roughly this many pages
 const TIMEOUT = 5000; // ms, for all the lookups together
+// a plain .xml dump is about this many times the size of its .bz2
+const XML_RATIO = 5;
 
 const host = 'https://dumps.wikimedia.org/other/mediawiki_content_current';
 
@@ -950,11 +941,127 @@ const getEstimate = async function (lang, project) {
   }
 };
 
+// a local file or folder of them: parsing runs at about the download rate, so the same
+// bytes-per-second applies. null when nothing is there
+const estimateFiles = function (path) {
+  const files = lookAt(path);
+  if (!files || files.length === 0) {
+    return null
+  }
+  const sizes = files.map((f) => (f.path.endsWith('.bz2') ? f.size : f.size / XML_RATIO));
+  const bytes = sizes.reduce((sum, n) => sum + n, 0);
+  const plural = files.length === 1 ? 'file' : 'files';
+  const seconds = perWorker(bytes, Math.max(...sizes), sizes.length) / BYTES_PER_SEC;
+  return { seconds, basis: `${niceBytes(bytes)} in ${files.length} ${plural}` }
+};
+
+// what was found at the typed path, in green, or why it can't be used, in red
+const Found = ({ text, files }) => {
+  if (text === '') {
+    return /*#__PURE__*/react.createElement(Text, { dimColor: true }, "type or paste a path, then enter")
+  }
+  if (files === null) {
+    return /*#__PURE__*/react.createElement(Text, { color: "red" }, "nothing found there")
+  }
+  if (files.length === 0) {
+    return /*#__PURE__*/react.createElement(Text, { color: "red" }, "no .xml.bz2 files in that folder")
+  }
+  const bytes = files.reduce((sum, f) => sum + f.size, 0);
+  const what = files.length === 1 ? '1 file' : `${files.length} files`;
+  return (
+    /*#__PURE__*/react.createElement(Text, { color: "green" }, what, ", ", niceBytes(bytes))
+  )
+};
+
+// a one-line text field for the path of a dump file, or a folder of them
+const Page$4 = () => {
+  const [text, setText] = useState('');
+  const files = lookAt(cleanPath(text));
+  const usable = files !== null && files.length > 0;
+
+  useInput((input, key) => {
+    if (key.return || key.rightArrow) {
+      if (usable) {
+        store.userState.path = cleanPath(text);
+      }
+      return
+    }
+    if (key.backspace || key.delete) {
+      setText((prev) => prev.slice(0, -1));
+      return
+    }
+    // arrows, tab and shortcuts are not text (left-arrow goes back a page)
+    if (key.ctrl || key.meta || key.tab || key.escape || key.upArrow || key.downArrow || key.leftArrow) {
+      return
+    }
+    // a pasted path arrives as one chunk
+    setText((prev) => prev + input);
+  });
+  return (
+    /*#__PURE__*/react.createElement(Box, { flexDirection: "column", paddingX: 2, paddingBottom: 2 }, /*#__PURE__*/react.createElement(Header, { title: "Local dump", description: "A .xml.bz2 file, or a folder of them" }), /*#__PURE__*/react.createElement(Box,
+        { flexDirection: "column",
+        borderStyle: "single",
+        borderColor: "grey",
+        borderTop: false,
+        borderLeft: true,
+        borderBottom: false,
+        borderRight: false,
+        paddingLeft: 3,
+        paddingTop: 1,
+        paddingBottom: 1,
+        marginLeft: 4 }, /*#__PURE__*/react.createElement(Box, { gap: 1, height: 1 }, /*#__PURE__*/react.createElement(Text, { bold: true, color: "blue" }, "❯"), /*#__PURE__*/react.createElement(Text, null, text, /*#__PURE__*/react.createElement(Text, { color: "blue" }, "▌"))), /*#__PURE__*/react.createElement(Box, { marginTop: 1, height: 1 }, /*#__PURE__*/react.createElement(Found, { text: text, files: files }))))
+  )
+};
+
+const list$1 = [
+  {
+    label: 'Filesystem',
+    id: 'filesystem',
+    description: 'Pages as individual files',
+    isDefault: true
+  },
+  { label: 'DuckDb', id: 'duckdb', description: 'Pages as rows in DuckDb' },
+  { label: 'Sqlite', id: 'sqlite', description: 'Pages as rows in Sqlite' },
+  { label: 'None', id: 'none', description: 'Console-only' }
+];
+
+const Page$3 = () => {
+  return (
+    /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(SinglePick,
+        { title: "Writer",
+        description: "Where the output should be written",
+        list: list$1,
+        onSelect: (id) => (store.userState.writer = id) }))
+  )
+};
+
+const list = [
+  { label: 'Json-xs', id: 'json-xs', description: 'Page metadata only' },
+  { label: 'Json-sm', id: 'json-sm', description: 'Smaller json' },
+  { label: 'Json-md', id: 'json-md', description: 'Medium json', isDefault: true },
+  { label: 'Json-lg', id: 'json-lg', description: 'Larger json' },
+  { label: 'Json-xl', id: 'json-xl', description: 'Everything, with the wikitext' },
+  { label: 'Text', id: 'text', description: 'Cleaned plaintext' },
+  { label: 'Html', id: 'html', description: 'Converted to HTML' },
+  { label: 'Markdown', id: 'markdown', description: 'Converted to Markdown' }
+];
+
+const Page$2 = () => {
+  return (
+    /*#__PURE__*/react.createElement(Box, { flexDirection: "column" }, /*#__PURE__*/react.createElement(SinglePick,
+        { title: "Output Format",
+        description: "What shape should the output be in?",
+        list: list,
+        onSelect: (id) => (store.userState.format = id) }))
+  )
+};
+
 const labels = {
   lang: 'Language',
   project: 'Project',
   format: 'Format',
   source: 'Source',
+  path: 'File',
   namespaces: 'Namespaces',
   include: 'Include',
   writer: 'Writer'
@@ -985,6 +1092,10 @@ const useEstimate = (userState) => {
   const [estimate, setEstimate] = useState(undefined);
   useEffect(() => {
     let live = true;
+    if (userState.source === 'local') {
+      setEstimate(estimateFiles(userState.path));
+      return undefined
+    }
     if (userState.source !== 'wikimedia') {
       setEstimate(null);
       return undefined
@@ -997,7 +1108,7 @@ const useEstimate = (userState) => {
     return () => {
       live = false;
     }
-  }, [userState.lang, userState.project, userState.source]);
+  }, [userState.lang, userState.project, userState.source, userState.path]);
   return estimate
 };
 
@@ -1053,18 +1164,19 @@ const Page$1 = () => {
         paddingLeft: 3,
         paddingTop: 1,
         paddingBottom: 1,
-        marginLeft: 4 }, Object.keys(labels).map((key) => (
+        marginLeft: 4 }, Object.keys(labels).filter((key) => userState[key] !== null).map((key) => (
           /*#__PURE__*/react.createElement(Box, { key: key, height: 1 }, /*#__PURE__*/react.createElement(Text, { dimColor: true }, labels[key].padEnd(12)), /*#__PURE__*/react.createElement(Text, { color: "green" }, format(key, userState[key])))
         )), /*#__PURE__*/react.createElement(EstimateRow, { estimate: estimate }), /*#__PURE__*/react.createElement(Box, { gap: 1, marginTop: 1 }, /*#__PURE__*/react.createElement(Cursor, { on: index === 0 }), /*#__PURE__*/react.createElement(Text, { bold: true, color: "white", backgroundColor: "blue" }, ' ✓ Begin ')), /*#__PURE__*/react.createElement(Box, { gap: 1, marginTop: 1 }, /*#__PURE__*/react.createElement(Cursor, { on: index === 1 }), /*#__PURE__*/react.createElement(Text, { color: "red", bold: index === 1 }, "← back"))))
   )
 };
 
 const pages = {
-  project: Page$5,
-  lang: Page$8,
-  namespaces: Page$7,
-  include: Page$6,
-  source: Page$4,
+  project: Page$6,
+  lang: Page$9,
+  namespaces: Page$8,
+  include: Page$7,
+  source: Page$5,
+  path: Page$4,
   writer: Page$3,
   format: Page$2,
   confirm: Page$1
@@ -1136,6 +1248,9 @@ const buildParts = (state) => {
   }
   if (state.source !== null) {
     parts.push(sources[state.source] || state.source);
+  }
+  if (state.path !== null) {
+    parts.push(basename(state.path));
   }
   if (state.namespaces !== null) {
     const names = Object.keys(state.namespaces).map((id) => nameOf(namespaces, id));

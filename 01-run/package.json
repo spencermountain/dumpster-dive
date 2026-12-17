@@ -15,17 +15,17 @@
     "build:watch": "rollup --config --watch"
   },
   "dependencies": {
-    "bzip2-codec": "^2.0.1",
-    "ink": "^7.1.1",
-    "react": "^19.2.0",
-    "unbzip2-stream": "^1.4.3",
-    "valtio": "^2.3.2",
+    "bzip2-codec": "catalog:",
+    "ink": "catalog:",
+    "react": "catalog:",
+    "unbzip2-stream": "catalog:",
+    "valtio": "catalog:",
     "wtf-plugin-html": "link:../../../wtf_wikipedia/plugins/html",
     "wtf-plugin-markdown": "link:../../../wtf_wikipedia/plugins/markdown",
     "wtf_wikipedia": "link:../../../wtf_wikipedia"
   },
   "devDependencies": {
-    "rollup": "^4.63.5",
-    "tsx": "^4.23.15"
+    "rollup": "catalog:",
+    "tsx": "catalog:"
   }
 }
